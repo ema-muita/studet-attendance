@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Attendance">
+  <meta name="theme-color" content="#1a3a2a">
+  <title>School Attendance</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    /* ── Base ─────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --green-dark:   #1a3a2a;
+      --green-mid:    #2d6b47;
+      --green-light:  #4a9e6b;
+      --green-pale:   #e8f5ee;
+      --amber:        #d97c0a;
+      --amber-pale:   #fff8ec;
+      --red:          #c0392b;
+      --red-pale:     #fdf0ef;
+      --white:        #ffffff;
+      --off-white:    #f7f9f7;
+      --text-main:    #1a2e22;
+      --text-muted:   #5a7363;
+      --border:       #d0e4d8;
+      --radius:       12px;
+      --radius-sm:    8px;
+    }
+
+    html, body {
+      height: 100%;
+      font-family: -apple-system, 'Segoe UI', sans-serif;
+      background: var(--off-white);
+      color: var(--text-main);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Screens ──────────────────────────────────────── */
+    .screen { display: none; flex-direction: column; min-height: 100vh; }
+    .screen.active { display: flex; }
+
+    /* ── Header ───────────────────────────────────────── */
+    .header {
+      background: var(--green-dark);
+      color: var(--white);
+      padding: 20px 20px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+    .header-title { font-size: 20px; font-weight: 600; letter-spacing: -0.3px; }
+    .header-sub { font-size: 13px; opacity: 0.7; }
+    .sync-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 20px;
+      letter-spacing: 0.3px;
+    }
+    .sync-badge.offline { background: rgba(255,255,255,0.15); color: rgba(255,255,255,0.8); }
+    .sync-badge.online  { background: #4a9e6b; color: #fff; }
+    .sync-badge.syncing { background: var(--amber); color: #fff; }
+
+    /* ── PIN screen ───────────────────────────────────── */
+    #screen-pin {
+      justify-content: center;
+      align-items: center;
+      padding: 32px 24px;
+      background: var(--green-dark);
+    }
+    .pin-card {
+      background: var(--white);
+      border-radius: 20px;
+      padding: 36px 28px 32px;
+      width: 100%;
+      max-width: 340px;
+      text-align: center;
+    }
+    .pin-logo {
+      width: 64px; height: 64px;
+      background: var(--green-pale);
+      border-radius: 16px;
+      margin: 0 auto 20px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .pin-logo svg { width: 32px; height: 32px; }
+    .pin-title { font-size: 22px; font-weight: 700; color: var(--text-main); margin-bottom: 6px; }
+    .pin-subtitle { font-size: 14px; color: var(--text-muted); margin-bottom: 28px; }
+    .pin-label { font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 10px; text-align: left; }
+    .pin-input {
+      width: 100%;
+      padding: 14px 16px;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 8px;
+      text-align: center;
+      border: 2px solid var(--border);
+      border-radius: var(--radius-sm);
+      outline: none;
+      color: var(--text-main);
+      background: var(--off-white);
+      -webkit-text-security: disc;
+      transition: border-color 0.2s;
+    }
+    .pin-input:focus { border-color: var(--green-mid); }
+    .pin-error { color: var(--red); font-size: 13px; margin-top: 10px; min-height: 18px; }
+    .btn-primary {
+      width: 100%;
+      margin-top: 20px;
+      padding: 16px;
+      background: var(--green-mid);
+      color: var(--white);
+      font-size: 16px;
+      font-weight: 600;
+      border: none;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-primary:active { background: var(--green-dark); }
+    .btn-primary:disabled { background: var(--border); color: var(--text-muted); cursor: not-allowed; }
+
+    /* ── Roster screen ────────────────────────────────── */
+    #screen-roster { background: var(--off-white); }
+    .roster-meta {
+      padding: 16px 20px;
+      background: var(--green-pale);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .roster-date { font-size: 15px; font-weight: 600; color: var(--green-dark); }
+    .roster-class { font-size: 13px; color: var(--text-muted); }
+    .count-pill {
+      font-size: 13px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 20px;
+      background: var(--green-mid);
+      color: var(--white);
+    }
+    .student-list {
+      flex: 1;
+      padding: 12px 16px;
+      overflow-y: auto;
+    }
+    .student-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 16px;
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: all 0.15s;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .student-item.present {
+      background: var(--green-pale);
+      border-color: var(--green-light);
+    }
+    .student-item:active { transform: scale(0.98); }
+    .student-checkbox {
+      width: 28px; height: 28px;
+      border-radius: 8px;
+      border: 2px solid var(--border);
+      background: var(--white);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.15s;
+    }
+    .student-item.present .student-checkbox {
+      background: var(--green-mid);
+      border-color: var(--green-mid);
+    }
+    .student-checkbox svg { display: none; }
+    .student-item.present .student-checkbox svg { display: block; }
+    .student-name { font-size: 16px; font-weight: 500; color: var(--text-main); }
+    .student-num { font-size: 12px; color: var(--text-muted); }
+
+    /* ── Submit bar ───────────────────────────────────── */
+    .submit-bar {
+      padding: 16px 20px;
+      background: var(--white);
+      border-top: 1px solid var(--border);
+      position: sticky;
+      bottom: 0;
+    }
+    .submit-summary {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      text-align: center;
+    }
+    .btn-submit {
+      width: 100%;
+      padding: 18px;
+      background: var(--green-mid);
+      color: var(--white);
+      font-size: 17px;
+      font-weight: 700;
+      border: none;
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: background 0.15s;
+      letter-spacing: -0.2px;
+    }
+    .btn-submit:active { background: var(--green-dark); }
+    .btn-submit:disabled { background: var(--border); color: var(--text-muted); cursor: not-allowed; }
+
+    /* ── Success screen ───────────────────────────────── */
+    #screen-success {
+      justify-content: center;
+      align-items: center;
+      padding: 32px 24px;
+      background: var(--green-dark);
+    }
+    .success-card {
+      background: var(--white);
+      border-radius: 20px;
+      padding: 40px 28px;
+      width: 100%;
+      max-width: 340px;
+      text-align: center;
+    }
+    .success-icon {
+      width: 72px; height: 72px;
+      background: var(--green-pale);
+      border-radius: 50%;
+      margin: 0 auto 20px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .success-icon svg { width: 36px; height: 36px; }
+    .success-title { font-size: 24px; font-weight: 700; color: var(--text-main); margin-bottom: 8px; }
+    .success-body { font-size: 15px; color: var(--text-muted); line-height: 1.6; margin-bottom: 8px; }
+    .success-note {
+      font-size: 13px;
+      color: var(--amber);
+      background: var(--amber-pale);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin: 16px 0 24px;
+      line-height: 1.5;
+    }
+    .success-note.synced {
+      color: var(--green-mid);
+      background: var(--green-pale);
+    }
+    .btn-new-day {
+      width: 100%;
+      padding: 16px;
+      background: var(--green-mid);
+      color: var(--white);
+      font-size: 16px;
+      font-weight: 600;
+      border: none;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+    }
+    .btn-new-day:active { background: var(--green-dark); }
+
+    /* ── History screen ───────────────────────────────── */
+    #screen-history { background: var(--off-white); }
+    .history-list { padding: 12px 16px; flex: 1; overflow-y: auto; }
+    .history-item {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 8px;
+    }
+    .history-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .history-date { font-size: 15px; font-weight: 600; }
+    .history-status {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 20px;
+      letter-spacing: 0.3px;
+    }
+    .history-status.synced { background: var(--green-pale); color: var(--green-mid); }
+    .history-status.pending { background: var(--amber-pale); color: var(--amber); }
+    .history-detail { font-size: 13px; color: var(--text-muted); }
+
+    .nav-back {
+      background: none;
+      border: none;
+      color: rgba(255,255,255,0.8);
+      font-size: 15px;
+      cursor: pointer;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* ── Already submitted ────────────────────────────── */
+    .already-submitted {
+      text-align: center;
+      padding: 40px 24px;
+      color: var(--text-muted);
+    }
+    .already-submitted .big-icon { font-size: 48px; margin-bottom: 16px; }
+    .already-submitted h3 { font-size: 18px; font-weight: 600; color: var(--text-main); margin-bottom: 8px; }
+    .already-submitted p { font-size: 14px; line-height: 1.6; }
+  </style>
+</head>
+<body>
+
+<!-- ── PIN Screen ──────────────────────────────────────── -->
+<div id="screen-pin" class="screen active">
+  <div class="pin-card">
+    <div class="pin-logo">
+      <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="4" y="6" width="24" height="22" rx="3" stroke="#2d6b47" stroke-width="2"/>
+        <path d="M10 6V4" stroke="#2d6b47" stroke-width="2" stroke-linecap="round"/>
+        <path d="M22 6V4" stroke="#2d6b47" stroke-width="2" stroke-linecap="round"/>
+        <path d="M4 13h24" stroke="#2d6b47" stroke-width="2"/>
+        <path d="M10 19h4M10 24h8" stroke="#2d6b47" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="23" cy="22" r="3" fill="#4a9e6b"/>
+        <path d="M21.5 22l1 1 2-2" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="pin-title">School Attendance</div>
+    <div class="pin-subtitle">Enter your teacher PIN to begin</div>
+    <div class="pin-label">Teacher PIN</div>
+    <input type="password" class="pin-input" id="pin-input" maxlength="6" inputmode="numeric" placeholder="••••" autocomplete="off">
+    <div class="pin-error" id="pin-error"></div>
+    <button class="btn-primary" id="btn-pin-enter">Open register</button>
+    <div style="margin-top:16px">
+      <button onclick="showHistory()" style="background:none;border:none;color:var(--text-muted);font-size:13px;cursor:pointer;text-decoration:underline">View past submissions</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Roster Screen ───────────────────────────────────── -->
+<div id="screen-roster" class="screen">
+  <div class="header">
+    <div class="header-top">
+      <div>
+        <div class="header-title" id="header-class-name">Class</div>
+        <div class="header-sub" id="header-teacher-name">Teacher</div>
+      </div>
+      <span class="sync-badge offline" id="sync-badge">Offline</span>
+    </div>
+  </div>
+
+  <div class="roster-meta">
+    <div>
+      <div class="roster-date" id="roster-date"></div>
+      <div class="roster-class" id="roster-class-detail"></div>
+    </div>
+    <div class="count-pill" id="count-pill">0 present</div>
+  </div>
+
+  <div class="student-list" id="student-list">
+    <!-- populated by JS -->
+  </div>
+
+  <div class="submit-bar">
+    <div class="submit-summary" id="submit-summary">Tap each student who is present today</div>
+    <button class="btn-submit" id="btn-submit" onclick="submitAttendance()">Save attendance</button>
+  </div>
+</div>
+
+<!-- ── Success Screen ──────────────────────────────────── -->
+<div id="screen-success" class="screen">
+  <div class="success-card">
+    <div class="success-icon">
+      <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="18" cy="18" r="16" stroke="#2d6b47" stroke-width="2"/>
+        <path d="M10 18l5.5 5.5 10-11" stroke="#2d6b47" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="success-title">Attendance saved</div>
+    <div class="success-body" id="success-body">Register submitted successfully.</div>
+    <div class="success-note" id="success-note"></div>
+    <button class="btn-new-day" onclick="goToPIN()">Done</button>
+  </div>
+</div>
+
+<!-- ── History Screen ──────────────────────────────────── -->
+<div id="screen-history" class="screen">
+  <div class="header">
+    <div class="header-top">
+      <button class="nav-back" onclick="goToPIN()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        Back
+      </button>
+      <span class="sync-badge offline" id="sync-badge-history">Offline</span>
+    </div>
+    <div style="margin-top:8px">
+      <div class="header-title">Past submissions</div>
+      <div class="header-sub">Stored on this device</div>
+    </div>
+  </div>
+  <div class="history-list" id="history-list">
+    <!-- populated by JS -->
+  </div>
+</div>
+
+<script>
+// ──────────────────────────────────────────────────────────────
+// CONFIGURATION — edit these before deploying
+// ──────────────────────────────────────────────────────────────
+const CONFIG = {
+  // Paste your deployed Apps Script URL here
+  APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxofQS0bKoDa_pF4y32f9xgkSfRoR9eGNMSCrqEpCug4afHAHiiFm8eGEUo5V7u4KPEsg/exec',
+
+  // Define your teachers. PIN maps to teacher info + their class roster.
+  // Add or remove teachers and students as needed.
+  TEACHERS: {
+    '1234': {
+      name: 'Ms. Akello',
+      className: 'Grade 3A',
+      students: [
+        'Amara Deng',
+        'Beatrice Lado',
+        'Charles Wani',
+        'Dorcas Abe',
+        'Emmanuel Taban',
+        'Faith Akol',
+        'George Lomoro',
+        'Hope Adong',
+        'Isaac Lujang',
+        'Judith Banya',
+        'Kevin Oryem',
+        'Lilian Amito'
+      ]
+    },
+    '5678': {
+      name: 'Mr. Otim',
+      className: 'Grade 4B',
+      students: [
+        'Agnes Adut',
+        'Benjamin Okello',
+        'Christine Amara',
+        'David Moro',
+        'Esther Nyeko',
+        'Francis Onen',
+        'Grace Auma',
+        'Henry Obwona',
+        'Irene Achol',
+        'James Odong',
+        'Ketty Atim',
+        'Leonard Opio'
+      ]
+    },
+    '9999': {
+      name: 'Admin',
+      className: 'Admin view',
+      students: [] // Admin PIN shows history only
+    }
+  }
+};
+
+// ──────────────────────────────────────────────────────────────
+// App state
+// ──────────────────────────────────────────────────────────────
+let currentTeacher = null;
+let presentSet = new Set();
+let db = null;
+
+// ──────────────────────────────────────────────────────────────
+// Init
+// ──────────────────────────────────────────────────────────────
+window.addEventListener('load', async () => {
+  db = await openDB();
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  // Online/offline badge
+  updateOnlineBadge();
+  window.addEventListener('online',  () => { updateOnlineBadge(); attemptSync(); });
+  window.addEventListener('offline', () => updateOnlineBadge());
+
+  // PIN enter on keypress
+  document.getElementById('pin-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') enterPIN();
+  });
+  document.getElementById('btn-pin-enter').addEventListener('click', enterPIN);
+});
+
+function updateOnlineBadge() {
+  const badges = document.querySelectorAll('.sync-badge');
+  badges.forEach(b => {
+    b.className = 'sync-badge ' + (navigator.onLine ? 'online' : 'offline');
+    b.textContent = navigator.onLine ? 'Online' : 'Offline';
+  });
+}
+
+// ──────────────────────────────────────────────────────────────
+// PIN flow
+// ──────────────────────────────────────────────────────────────
+function enterPIN() {
+  const pin = document.getElementById('pin-input').value.trim();
+  const teacher = CONFIG.TEACHERS[pin];
+  if (!teacher) {
+    document.getElementById('pin-error').textContent = 'PIN not recognised. Try again.';
+    document.getElementById('pin-input').value = '';
+    return;
+  }
+  document.getElementById('pin-error').textContent = '';
+  currentTeacher = { ...teacher, pin };
+
+  if (pin === '9999') { showHistory(); return; }
+  loadRoster();
+}
+
+// ──────────────────────────────────────────────────────────────
+// Roster
+// ──────────────────────────────────────────────────────────────
+async function loadRoster() {
+  presentSet.clear();
+
+  const today = todayKey();
+  const alreadyDone = await getSubmission(today, currentTeacher.pin);
+
+  document.getElementById('header-class-name').textContent = currentTeacher.className;
+  document.getElementById('header-teacher-name').textContent = currentTeacher.name;
+  document.getElementById('roster-date').textContent = formatDate(new Date());
+  document.getElementById('roster-class-detail').textContent = `${currentTeacher.students.length} students enrolled`;
+
+  const listEl = document.getElementById('student-list');
+  listEl.innerHTML = '';
+
+  if (alreadyDone) {
+    listEl.innerHTML = `
+      <div class="already-submitted">
+        <div class="big-icon">✅</div>
+        <h3>Already submitted today</h3>
+        <p>Attendance for ${formatDate(new Date())} was recorded at ${alreadyDone.time}.<br>
+        Come back tomorrow to take the register again.</p>
+      </div>`;
+    document.getElementById('btn-submit').disabled = true;
+    document.getElementById('submit-summary').textContent = 'Register already taken for today';
+  } else {
+    currentTeacher.students.forEach((name, i) => {
+      const item = document.createElement('div');
+      item.className = 'student-item';
+      item.dataset.index = i;
+      item.innerHTML = `
+        <div class="student-checkbox">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <path d="M3 8l3.5 3.5 6.5-7" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="student-name">${name}</div>
+          <div class="student-num">Student ${i + 1}</div>
+        </div>`;
+      item.addEventListener('click', () => toggleStudent(name, item));
+      listEl.appendChild(item);
+    });
+    document.getElementById('btn-submit').disabled = false;
+    updateCount();
+  }
+
+  showScreen('roster');
+}
+
+function toggleStudent(name, el) {
+  if (presentSet.has(name)) {
+    presentSet.delete(name);
+    el.classList.remove('present');
+  } else {
+    presentSet.add(name);
+    el.classList.add('present');
+  }
+  updateCount();
+}
+
+function updateCount() {
+  const n = presentSet.size;
+  const total = currentTeacher.students.length;
+  document.getElementById('count-pill').textContent = `${n} present`;
+  document.getElementById('submit-summary').textContent =
+    n === 0 ? 'Tap each student who is present today'
+    : `${n} of ${total} students marked present`;
+}
+
+// ──────────────────────────────────────────────────────────────
+// Submit
+// ──────────────────────────────────────────────────────────────
+async function submitAttendance() {
+  const btn = document.getElementById('btn-submit');
+  btn.disabled = true;
+  btn.textContent = 'Saving…';
+
+  const now = new Date();
+  const payload = {
+    date: todayKey(),
+    time: formatTime(now),
+    teacherPin: currentTeacher.pin,
+    teacherName: currentTeacher.name,
+    className: currentTeacher.className,
+    present: [...presentSet],
+    absent: currentTeacher.students.filter(s => !presentSet.has(s)),
+    totalEnrolled: currentTeacher.students.length,
+    totalPresent: presentSet.size,
+    submittedAt: now.toISOString()
+  };
+
+  // Save to local history
+  await saveSubmission({ ...payload, synced: false });
+
+  // Try to sync immediately if online
+  let synced = false;
+  if (navigator.onLine && CONFIG.APPS_SCRIPT_URL !== 'NOT_SET') {
+    synced = await trySyncRecord(payload);
+    if (synced) await markSynced(payload.date, currentTeacher.pin);
+  } else {
+    // Queue for background sync
+    await queueForSync(payload);
+    if ('serviceWorker' in navigator && 'SyncManager' in window) {
+      const reg = await navigator.serviceWorker.ready;
+      await reg.sync.register('sync-attendance').catch(() => {});
+    }
+  }
+
+  // Show success screen
+  document.getElementById('success-body').textContent =
+    `${presentSet.size} of ${currentTeacher.students.length} students marked present for ${formatDate(now)}.`;
+
+  const note = document.getElementById('success-note');
+  if (synced) {
+    note.textContent = '✓ Sent to the school register.';
+    note.className = 'success-note synced';
+  } else {
+    note.textContent = '📲 Saved on this device. Will send to the school register when internet is available.';
+    note.className = 'success-note';
+  }
+
+  showScreen('success');
+}
+
+// ──────────────────────────────────────────────────────────────
+// Sync
+// ──────────────────────────────────────────────────────────────
+async function trySyncRecord(payload) {
+  try {
+    const resp = await fetch(CONFIG.APPS_SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(10000)
+    });
+    const data = await resp.json();
+    return data.status === 'ok';
+  } catch {
+    return false;
+  }
+}
+
+async function attemptSync() {
+  if (!navigator.onLine || CONFIG.APPS_SCRIPT_URL === 'NOT_SET') return;
+  const pending = await getPendingQueue();
+  for (const record of pending) {
+    const ok = await trySyncRecord(record.payload);
+    if (ok) {
+      await removeFromQueue(record.id);
+      await markSynced(record.payload.date, record.payload.teacherPin);
+    }
+  }
+  // Refresh history if visible
+  if (document.getElementById('screen-history').classList.contains('active')) {
+    renderHistory();
+  }
+}
+
+// ──────────────────────────────────────────────────────────────
+// IndexedDB helpers
+// ──────────────────────────────────────────────────────────────
+function openDB() {
+  return new Promise((res, rej) => {
+    const req = indexedDB.open('attendance-db', 1);
+    req.onupgradeneeded = e => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains('submissions')) {
+        const s = db.createObjectStore('submissions', { keyPath: 'id', autoIncrement: true });
+        s.createIndex('datePin', ['date','teacherPin'], { unique: true });
+      }
+      if (!db.objectStoreNames.contains('sync-queue')) {
+        db.createObjectStore('sync-queue', { keyPath: 'id', autoIncrement: true });
+      }
+    };
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+
+function saveSubmission(data) {
+  return new Promise((res, rej) => {
+    const tx = db.transaction('submissions', 'readwrite');
+    tx.objectStore('submissions').add(data);
+    tx.oncomplete = res;
+    tx.onerror = () => rej(tx.error);
+  });
+}
+
+function getSubmission(date, pin) {
+  return new Promise((res, rej) => {
+    const tx = db.transaction('submissions', 'readonly');
+    const req = tx.objectStore('submissions').index('datePin').get([date, pin]);
+    req.onsuccess = () => res(req.result || null);
+    req.onerror = () => rej(req.error);
+  });
+}
+
+function markSynced(date, pin) {
+  return new Promise((res, rej) => {
+    const tx = db.transaction('submissions', 'readwrite');
+    const store = tx.objectStore('submissions');
+    const req = store.index('datePin').get([date, pin]);
+    req.onsuccess = () => {
+      if (req.result) {
+        req.result.synced = true;
+        store.put(req.result);
+      }
+    };
+    tx.oncomplete = res;
+    tx.onerror = () => rej(tx.error);
+  });
+}
+
+function getAllSubmissions() {
+  return new Promise((res, rej) => {
+    const tx = db.transaction('submissions', 'readonly');
+    const req = tx.objectStore('submissions').getAll();
+    req.onsuccess = () => res(req.result.reverse());
+    req.onerror = () => rej(req.error);
+  });
+}
+
+function queueForSync(payload) {
+  return new Promise((res, rej) => {
+    const tx = db.transaction('sync-queue', 'readwrite');
+    tx.objectStore('sync-queue').add({ payload, queuedAt: new Date().toISOString() });
+    tx.oncomplete = res;
+    tx.onerror = () => rej(tx.error);
+  });
+}
+
+function getPendingQueue() {
+  return new Promise((res, rej) => {
+    const tx = db.transaction('sync-queue', 'readonly');
+    const req = tx.objectStore('sync-queue').getAll();
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+
+function removeFromQueue(id) {
+  return new Promise((res, rej) => {
+    const tx = db.transaction('sync-queue', 'readwrite');
+    tx.objectStore('sync-queue').delete(id);
+    tx.oncomplete = res;
+    tx.onerror = () => rej(tx.error);
+  });
+}
+
+// ──────────────────────────────────────────────────────────────
+// History screen
+// ──────────────────────────────────────────────────────────────
+async function showHistory() {
+  await renderHistory();
+  showScreen('history');
+}
+
+async function renderHistory() {
+  const all = await getAllSubmissions();
+  const el = document.getElementById('history-list');
+  if (!all.length) {
+    el.innerHTML = '<div style="text-align:center;padding:40px 20px;color:var(--text-muted);font-size:14px;">No submissions yet on this device.</div>';
+    return;
+  }
+  el.innerHTML = all.map(s => `
+    <div class="history-item">
+      <div class="history-item-top">
+        <div class="history-date">${s.date} — ${s.className}</div>
+        <span class="history-status ${s.synced ? 'synced' : 'pending'}">${s.synced ? 'Synced' : 'Pending'}</span>
+      </div>
+      <div class="history-detail">${s.teacherName} · ${s.totalPresent}/${s.totalEnrolled} present · submitted ${s.time}</div>
+    </div>`).join('');
+}
+
+// ──────────────────────────────────────────────────────────────
+// Utilities
+// ──────────────────────────────────────────────────────────────
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+function goToPIN() {
+  document.getElementById('pin-input').value = '';
+  document.getElementById('pin-error').textContent = '';
+  currentTeacher = null;
+  presentSet.clear();
+  showScreen('pin');
+}
+
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function formatDate(d) {
+  return d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function formatTime(d) {
+  return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
+</script>
+</body>
+</html>
