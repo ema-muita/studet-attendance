@@ -1,1 +1,1 @@
-# studet-attendance
+# student-attendance
